@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RED_ALERT // 0xDEAD</title>
+
+  <meta property="og:title" content="Cảnh báo đỏ: Phát hiện xung đột hệ thống" />
+  <meta property="og:description" content="Nhấn để kiểm tra tiến trình." />
+  <meta property="og:type" content="website" />
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #140305;
+      color: #fee2e2;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    body.red-pulse {
+      animation: redPulse 0.24s infinite;
+    }
+    @keyframes redPulse {
+      0%, 100% { background: #140305; }
+      50% { background: #5c0912; }
+    }
+    .crt::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 40, 40, 0.06) 0px,
+        rgba(255, 40, 40, 0.06) 1px,
+        transparent 2px,
+        transparent 4px
+      );
+      z-index: 5;
+    }
+    /* Lớp chứa chữ chạy loạn xạ */
+    #spam-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 3;
+    }
+    .fly-text {
+      position: fixed;
+      font-weight: 900;
+      text-transform: uppercase;
+      white-space: nowrap;
+      color: #ff4d4d;
+      text-shadow: 0 0 10px rgba(239, 68, 68, 0.9), 2px 2px 0 #000;
+      user-select: none;
+      will-change: transform, left, top;
+    }
+    .wrap {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      z-index: 4;
+    }
+    .box {
+      width: 100%;
+      max-width: 540px;
+      border: 2px solid #ef4444;
+      border-radius: 10px;
+      padding: 20px;
+      background: rgba(26, 4, 7, 0.92);
+      box-shadow: 0 0 65px rgba(239, 68, 68, 0.55);
+    }
+    .glitch-red {
+      animation: glitchRed 0.1s infinite;
+    }
+    @keyframes glitchRed {
+      0%   { transform: translate(4px, -2px) skewX(2deg); }
+      33%  { transform: translate(-5px, 3px) skewX(-3deg); }
+      66%  { transform: translate(3px, 2px) skewX(1deg); }
+      100% { transform: translate(-2px, -2px) skewX(0deg); }
+    }
+    .tag {
+      display: inline-block;
+      background: #dc2626;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 4px;
+      letter-spacing: 0.06em;
+    }
+    h1 {
+      margin: 12px 0 8px;
+      font-size: 20px;
+      color: #fca5a5;
+    }
+    .log {
+      height: 125px;
+      overflow: hidden;
+      background: #0b0103;
+      border: 1px solid #7f1d1d;
+      border-radius: 6px;
+      padding: 10px;
+      font-size: 11px;
+      line-height: 1.4;
+      color: #fca5a5;
+      white-space: pre-wrap;
+    }
+    .bar-bg {
+      margin-top: 14px;
+      height: 13px;
+      background: #3b070c;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #991b1b;
+    }
+    .bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #991b1b, #ef4444, #ff6b6b);
+    }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 10px;
+      font-size: 13px;
+      color: #fecaca;
+    }
+    .btns {
+      margin-top: 16px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button {
+      border: 0;
+      border-radius: 7px;
+      padding: 10px 16px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    #stopBtn { background: #fee2e2; color: #450a0a; }
+    #replayBtn { background: #dc2626; color: #fff; }
+  </style>
+</head>
+<body class="crt red-pulse">
+  <div id="spam-layer"></div>
+
+  <div class="wrap">
+    <div class="box" id="box">
+      <span class="tag" id="tag">RED_PANIC // 0x000000FF</span>
+      <h1 id="title">Đang kích hoạt cảnh báo hệ thống...</h1>
+      <div class="log" id="log"></div>
+      <div class="bar-bg"><div class="bar" id="bar"></div></div>
+      <div class="meta">
+        <span id="pct">0%</span>
+        <span id="left">~10s</span>
+      </div>
+      <div class="btns">
+        <button id="stopBtn" type="button">Dừng</button>
+        <button id="replayBtn" type="button" hidden>Chạy lại</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DURATION_MS = 10000;
+    const spamLayer = document.getElementById("spam-layer");
+    const box = document.getElementById("box");
+    const tag = document.getElementById("tag");
+    const titleEl = document.getElementById("title");
+    const logEl = document.getElementById("log");
+    const barEl = document.getElementById("bar");
+    const pctEl = document.getElementById("pct");
+    const leftEl = document.getElementById("left");
+    const stopBtn = document.getElementById("stopBtn");
+    const replayBtn = document.getElementById("replayBtn");
+
+    const workerCount = Math.min(navigator.hardwareConcurrency || 4, 6);
+    const workerSrc = `
+      self.onmessage = (e) => {
+        const stopAt = performance.now() + e.data.ms;
+        let x = 0;
+        while (performance.now() < stopAt) {
+          for (let i = 0; i < 80000; i++) x += Math.sin(i) * Math.cos(i);
+        }
+        self.postMessage(x);
+      };
+    `;
+    const workerUrl = URL.createObjectURL(new Blob([workerSrc], { type: "application/javascript" }));
+
+    let workers = [];
+    let rafId = null;
+    let logTimer = null;
+    let flyers = [];
+    let running = false;
+
+    function spawnFlyers(count = 14) {
+      clearFlyers();
+      const colors = ["#ff4d4d", "#ffea00", "#ffffff", "#ff8080", "#ff2a2a"];
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement("div");
+        el.className = "fly-text";
+        el.textContent = "NGU NHƯ BÒ 🐮";
+        const size = 18 + Math.random() * 28;
+        el.style.fontSize = size + "px";
+        el.style.color = colors[i % colors.length];
+        el.style.opacity = (0.7 + Math.random() * 0.3).toFixed(2);
+        spamLayer.appendChild(el);
+
+        flyers.push({
+          el,
+          x: Math.random() * (window.innerWidth - 150),
+          y: Math.random() * (window.innerHeight - 40),
+          vx: (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 7),
+          vy: (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 6),
+          rot: (Math.random() - 0.5) * 30
+        });
+      }
+    }
+
+    function updateFlyers() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      for (const f of flyers) {
+        f.x += f.vx;
+        f.y += f.vy;
+        if (f.x <= 0 || f.x + f.el.offsetWidth >= w) f.vx *= -1;
+        if (f.y <= 0 || f.y + f.el.offsetHeight >= h) f.vy *= -1;
+        f.el.style.left = f.x + "px";
+        f.el.style.top = f.y + "px";
+        f.el.style.transform = `rotate(${f.rot}deg)`;
+      }
+    }
+
+    function clearFlyers() {
+      spamLayer.innerHTML = "";
+      flyers = [];
+    }
+
+    function spawnWorkers(ms) {
+      killWorkers();
+      for (let i = 0; i < workerCount; i++) {
+        const w = new Worker(workerUrl);
+        w.postMessage({ ms });
+        workers.push(w);
+      }
+    }
+
+    function killWorkers() {
+      for (const w of workers) w.terminate();
+      workers = [];
+    }
+
+    function stutter(ms) {
+      const t0 = performance.now();
+      let s = 0;
+      while (performance.now() - t0 < ms) s += Math.sqrt(Math.random() * 9999);
+      return s;
+    }
+
+    function finish(msg, badgeText) {
+      running = false;
+      cancelAnimationFrame(rafId);
+      clearInterval(logTimer);
+      killWorkers();
+      clearFlyers();
+      document.body.classList.remove("red-pulse");
+      box.classList.remove("glitch-red");
+      tag.textContent = badgeText;
+      titleEl.textContent = msg;
+      barEl.style.width = "100%";
+      pctEl.textContent = "100%";
+      leftEl.textContent = "0s";
+      stopBtn.hidden = true;
+      replayBtn.hidden = false;
+    }
+
+    function run() {
+      running = true;
+      logEl.textContent = "";
+      stopBtn.hidden = false;
+      replayBtn.hidden = true;
+      tag.textContent = `RED_PANIC // ${workerCount} WORKERS`;
+      titleEl.textContent = "Đang kích hoạt cảnh báo hệ thống...";
+      document.body.classList.add("red-pulse");
+      spawnFlyers(14);
+      spawnWorkers(DURATION_MS);
+
+      const tStart = performance.now();
+      const tEnd = tStart + DURATION_MS;
+
+      logTimer = setInterval(() => {
+        if (!running) return;
+        const line = `[RED] SECTOR_LOCK_0x${Math.floor(Math.random() * 0xffff).toString(16).toUpperCase().padStart(4, "0")} // OVERLOAD`;
+        logEl.textContent = (logEl.textContent + "\n" + line).slice(-900);
+        logEl.scrollTop = logEl.scrollHeight;
+      }, 240);
+
+      function tick() {
+        if (!running) return;
+        const now = performance.now();
+        const rem = Math.max(0, tEnd - now);
+        const ratio = Math.min(0.99, (now - tStart) / DURATION_MS);
+
+        box.classList.add("glitch-red");
+        barEl.style.width = (ratio * 100).toFixed(1) + "%";
+        pctEl.textContent = Math.floor(ratio * 100) + "%";
+        leftEl.textContent = "~" + Math.ceil(rem / 1000) + "s";
+
+        updateFlyers();
+        if (Math.floor(now / 260) % 2 === 0) stutter(55);
+
+        if (rem > 0) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          finish("Xong 10 giây rồi! Đùa tí thôi 😂", "DONE");
+        }
+      }
+
+      rafId = requestAnimationFrame(tick);
+    }
+
+    stopBtn.addEventListener("click", () => finish("Đã dừng 😄", "STOPPED"));
+    replayBtn.addEventListener("click", run);
+
+    run();
+  </script>
+</body>
+</html>
